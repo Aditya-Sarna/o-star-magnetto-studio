@@ -34,7 +34,30 @@ render aborted before any final MP4 was produced. The corrupt 48-byte
 - ffmpeg render with "O*" branded intro and synced narration
 - Authenticated file serving for source/audio/output
 
-## Iteration 2 — Jan 2026
+## Iteration 3 — Jan 2026 (follow-up bug)
+The marketing tabs were landing on the right URL but every tab rendered the
+same About hero. Root cause: the Framer SPA matches routes against
+`location.pathname`, but the served URLs had a `/marketing/` prefix and a
+trailing slash, neither of which matched its route table (`/projects`,
+`/journal`, …). On client-side nav inside the Framer SPA the URL had no
+trailing slash, so it appeared to work intermittently.
+
+Fix:
+- Symlinked `public/about`, `public/projects`, `public/journal`,
+  `public/contact-us` → corresponding `public/marketing/<name>/` folders,
+  so the Framer pages now live at the same root paths the bundle was built
+  for (no `/marketing/` prefix anymore on the canonical URL).
+- Updated Header tabs to point to `/about`, `/projects`, `/journal`,
+  `/contact-us`.
+- Removed the `<base href="/marketing/">` tag I added in iteration 2 — it's
+  no longer needed and would now point to the wrong place.
+- Injected a 1-line script at the top of each Framer subpage HTML that
+  strips a trailing slash via `history.replaceState` BEFORE Framer's JS
+  loads. This is what makes hard-refresh of `/projects/`, `/journal/`,
+  `/contact-us/` correctly select the right route on cold start (CRA dev
+  server 301-redirects `/projects` → `/projects/`, so the strip script is
+  needed). Verified: all four tabs now render their distinct Framer heroes
+  (Magnetto portrait / red cocktail / red blob / red portrait).
 - **Render speed**: switched TTS model to `tts-1` (was `tts-1-hd`, ~2-3× faster on
   long scripts) and ran chunks in parallel via `asyncio.gather`. Switched
   ffmpeg to `-preset ultrafast -tune fastdecode -crf 26 -threads 0`. Measured
