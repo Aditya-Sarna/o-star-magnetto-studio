@@ -333,23 +333,43 @@ async def download_youtube_then_analyze(project_id: str, url: str, video_path: s
         logger.info(f"Downloading YouTube clip for {project_id}: {url}")
         import yt_dlp
 
+        # Optional cookies file (Netscape format) for bypassing YouTube's
+        # "Sign in to confirm you're not a bot" check from datacenter IPs.
+        cookies_file = Path("/app/backend/yt_cookies.txt")
+
         def _download():
             ydl_opts = {
-                "format": "best[height<=720][ext=mp4]/best[height<=720]/18/best",
+                # Prefer mp4 progressive; otherwise pick best video+audio and merge.
+                "format": "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]/best",
                 "outtmpl": video_path,
                 "quiet": True,
                 "no_warnings": True,
                 "noplaylist": True,
-                "max_filesize": 200 * 1024 * 1024,  # 200MB safety cap
+                "max_filesize": 200 * 1024 * 1024,
                 "merge_output_format": "mp4",
+                # web / web_safari / mweb all go through the bgutil POT plugin
+                # (running on http://127.0.0.1:4416) which is the only path
+                # currently producing PO-tokenised download URLs that aren't
+                # immediately 403'd by YouTube's anti-bot system.
                 "extractor_args": {
                     "youtube": {
-                        "player_client": ["mweb", "ios", "android", "tv_embedded", "web_safari"],
+                        "player_client": ["web", "web_safari", "mweb"],
                     }
+                },
+                "http_headers": {
+                    "User-Agent": (
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                        "AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                        "Version/17.5 Safari/605.1.15"
+                    ),
                 },
                 "retries": 2,
                 "fragment_retries": 2,
             }
+            if cookies_file.exists():
+                ydl_opts["cookiefile"] = str(cookies_file)
+                logger.info(f"[{project_id}] using cookies from {cookies_file}")
+
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 ydl.download([url])
 
@@ -368,14 +388,30 @@ async def download_youtube_then_analyze(project_id: str, url: str, video_path: s
     except Exception as e:
         logger.exception(f"YouTube import failed for {project_id}: {e}")
         err = str(e)
-        if "Sign in to confirm" in err or "bot" in err.lower():
-            err = "YouTube blocked this download (bot protection on our IP). Try downloading the clip and using the file upload instead."
-        elif "403" in err or "Forbidden" in err:
-            err = "YouTube returned 403 for this clip. Try a different video, or download it and use the file upload."
+        # YouTube actively blocks downloads from datacenter IPs. Surface a
+        # crystal-clear, actionable message instead of a raw stack trace.
+        bot_blocked = (
+            "Sign in to confirm" in err
+            or "confirm you" in err
+            or "bot" in err.lower()
+            or "403" in err
+            or "Forbidden" in err
+        )
+        if bot_blocked:
+            err = (
+                "YouTube is blocking this download from our server IP "
+                "(this happens with most cloud hosts now — it's not your URL). "
+                "Workaround: download the video yourself (any browser extension) "
+                "and use the file upload tab instead. "
+                "Power-user: drop a YouTube cookies.txt at backend/yt_cookies.txt "
+                "and the import will work."
+            )
         elif "DRM" in err:
             err = "This video is DRM-protected and cannot be imported. Use the file upload instead."
-        elif "unavailable" in err.lower():
+        elif "unavailable" in err.lower() or "Private video" in err:
             err = "Video is unavailable, private, or region-locked. Try a different link."
+        elif "Unsupported URL" in err:
+            err = "That URL isn't a recognized YouTube link. Paste a full youtube.com or youtu.be URL."
         await db.projects.update_one(
             {"project_id": project_id},
             {"$set": {
