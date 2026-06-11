@@ -18,9 +18,13 @@ export default function Header() {
 
         <nav className="hidden md:flex items-center gap-8 font-mono text-[11px] uppercase tracking-[0.16em] text-m-text2">
           <a href="/" className="hover:text-white transition-colors" data-testid="nav-home">Home</a>
-          <a href="/about" className="hover:text-white transition-colors" data-testid="nav-about">About</a>
-          <a href="/projects" className="hover:text-white transition-colors" data-testid="nav-projects">Projects</a>
-          <a href="/journal" className="hover:text-white transition-colors" data-testid="nav-journal">Journal</a>
+          {/* These are static Framer-exported pages served from /public/marketing/.
+              Use plain <a> so the browser does a full navigation and bypasses
+              React Router (which would otherwise fall through to <Landing/>). */}
+          <a href="/marketing/about/" className="hover:text-white transition-colors" data-testid="nav-about">About</a>
+          <a href="/marketing/projects/" className="hover:text-white transition-colors" data-testid="nav-projects">Projects</a>
+          <a href="/marketing/journal/" className="hover:text-white transition-colors" data-testid="nav-journal">Journal</a>
+          <a href="/marketing/contact-us/" className="hover:text-white transition-colors" data-testid="nav-contact">Contact</a>
           {user && (
             <Link to="/dashboard" className="hover:text-white transition-colors text-white" data-testid="nav-dashboard">Studio</Link>
           )}

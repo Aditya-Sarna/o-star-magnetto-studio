@@ -554,22 +554,28 @@ async def render_voiceover_task(project_id: str):
         video_path = UPLOAD_DIR / video_filename
 
         # 1. Generate TTS via OpenAI (Emergent Universal Key).
-        # tts-1-hd has a hard 4096-char limit per request, so we chunk by sentence.
+        # tts-1 (instead of tts-1-hd) is ~2-3x faster with very similar quality
+        # for narration use-cases — big win on long scripts.
+        # tts has a hard 4096-char limit per request, so we chunk by sentence and
+        # run chunks in parallel.
+        import time as _time
+        t0 = _time.time()
         chunks = _chunk_text(script, limit=3800)
-        audio_parts = []
-        for c in chunks:
-            part = await tts_client.generate_speech(
-                text=c,
-                model="tts-1-hd",
-                voice=voice_id,
-                response_format="mp3",
+        logger.info(f"[{project_id}] TTS: {len(chunks)} chunk(s), {len(script)} chars")
+        tts_calls = [
+            tts_client.generate_speech(
+                text=c, model="tts-1", voice=voice_id, response_format="mp3"
             )
-            audio_parts.append(part)
+            for c in chunks
+        ]
+        audio_parts = await asyncio.gather(*tts_calls)
         audio_bytes = b"".join(audio_parts)
         audio_filename = f"{project_id}_voice.mp3"
         audio_path = OUTPUT_DIR / audio_filename
         with audio_path.open("wb") as f:
             f.write(audio_bytes)
+        logger.info(f"[{project_id}] TTS done in {_time.time()-t0:.1f}s "
+                    f"({audio_path.stat().st_size/1024:.0f} KB)")
 
         # 2. Merge audio onto video with ffmpeg, prepending a 2.5s "O*" opening screen.
         output_filename = f"{project_id}_final.mp4"
@@ -619,19 +625,30 @@ async def render_voiceover_task(project_id: str):
             "-map", "[outv]",
             "-map", "[outa]",
             "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "23",
+            "-preset", "ultrafast",  # was veryfast — ultrafast is 3-5x faster on aarch64 containers
+            "-tune", "fastdecode",
+            "-crf", "26",            # slightly looser quality for far smaller files + faster encode
+            "-pix_fmt", "yuv420p",
+            "-threads", "0",         # use all available CPU cores
             "-c:a", "aac",
-            "-b:a", "192k",
+            "-b:a", "160k",
             "-movflags", "+faststart",
             str(output_path),
         ]
+        logger.info(f"[{project_id}] ffmpeg start: {' '.join(cmd[:6])} ...")
+        t1 = _time.time()
         proc = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
         _, stderr = await proc.communicate()
+        logger.info(f"[{project_id}] ffmpeg done in {_time.time()-t1:.1f}s (rc={proc.returncode})")
         if proc.returncode != 0:
             raise RuntimeError(f"ffmpeg failed: {stderr.decode()[-500:]}")
+        # Clean up the intro PNG; it's only needed during the encode.
+        try:
+            intro_path.unlink()
+        except Exception:
+            pass
 
         await db.projects.update_one(
             {"project_id": project_id},

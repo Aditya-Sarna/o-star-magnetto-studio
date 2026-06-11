@@ -34,6 +34,19 @@ render aborted before any final MP4 was produced. The corrupt 48-byte
 - ffmpeg render with "O*" branded intro and synced narration
 - Authenticated file serving for source/audio/output
 
+## Iteration 2 — Jan 2026
+- **Render speed**: switched TTS model to `tts-1` (was `tts-1-hd`, ~2-3× faster on
+  long scripts) and ran chunks in parallel via `asyncio.gather`. Switched
+  ffmpeg to `-preset ultrafast -tune fastdecode -crf 26 -threads 0`. Measured
+  on the 4-minute 73MB source: now ~68s end-to-end (was timing out >5min).
+- **Static Framer marketing tabs**: Header now links About/Projects/Journal/
+  Contact to `/marketing/about/`, `/marketing/projects/`, etc. (static Framer
+  exports under `public/marketing/`) using plain `<a href>` to bypass React
+  Router, which previously caught them and rendered `<Landing/>`.
+- Added timing logs on every render: `[project_id] TTS done in Xs`,
+  `[project_id] ffmpeg done in Xs`.
+- Reinstalled system `ffmpeg` so `shutil.which("ffmpeg")` keeps working.
+
 ## Next Action Items
 - Re-render any projects whose `final.mp4` is < 1KB (they were the failed ones).
 - Consider switching ffmpeg progress reporting to async-readable so we can
