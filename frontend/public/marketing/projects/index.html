@@ -251,5 +251,14 @@
     
     <!-- End of bodyEnd -->
 	<script defer src="/assets/o-studio.js?v=3"></script>
+
+<!--__studio_floater__-->
+<style>
+#osstar-studio-link{position:fixed;top:18px;right:18px;z-index:99999;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;background:#0a0a0a;color:#fff;font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;border-radius:999px;border:1px solid rgba(255,255,255,.08);box-shadow:0 6px 24px rgba(0,0,0,.25);transition:transform .2s ease,background .2s ease}
+#osstar-studio-link:hover{background:#1a1a1a;transform:translateY(-1px)}
+#osstar-studio-link .dot{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.9}
+@media(max-width:640px){#osstar-studio-link{top:12px;right:12px;padding:8px 12px;font-size:10px}}
+</style>
+<a id="osstar-studio-link" href="/dashboard" rel="noopener"><span class="dot"></span>O* Studio →</a>
 </body>
 </html>

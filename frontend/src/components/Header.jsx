@@ -29,9 +29,9 @@ export default function Header() {
           <a href="/projects" className="hover:text-white transition-colors" data-testid="nav-projects">Projects</a>
           <a href="/journal" className="hover:text-white transition-colors" data-testid="nav-journal">Journal</a>
           <a href="/contact-us" className="hover:text-white transition-colors" data-testid="nav-contact">Contact</a>
-          {user && (
-            <Link to="/dashboard" className="hover:text-white transition-colors text-white" data-testid="nav-dashboard">Studio</Link>
-          )}
+          {/* Studio is always shown — even when not logged in. Unauth users will
+              be redirected to /login by ProtectedRoute. */}
+          <Link to="/dashboard" className="hover:text-white transition-colors text-white" data-testid="nav-dashboard">Studio</Link>
         </nav>
 
         <div className="flex items-center gap-3">
